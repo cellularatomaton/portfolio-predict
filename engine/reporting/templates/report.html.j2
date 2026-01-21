@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portfolio Report - {{ data.run_id }}</title>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <style>
+        :root {
+            --primary: #2196F3;
+            --success: #4CAF50;
+            --warning: #FF9800;
+            --danger: #F44336;
+            --text: #333;
+            --text-light: #666;
+            --border: #ddd;
+            --bg-light: #f5f5f5;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            line-height: 1.6;
+            color: var(--text);
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 40px 20px;
+            background: #fff;
+        }
+
+        h1 {
+            color: var(--text);
+            border-bottom: 2px solid var(--primary);
+            padding-bottom: 15px;
+        }
+
+        h2 {
+            color: var(--text-light);
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 10px;
+            margin-top: 40px;
+        }
+
+        .meta {
+            color: var(--text-light);
+            font-size: 0.9em;
+            margin-bottom: 30px;
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin: 20px 0;
+        }
+
+        .metric-card {
+            background: var(--bg-light);
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .metric-value {
+            font-size: 2em;
+            font-weight: bold;
+            color: var(--primary);
+        }
+
+        .metric-label {
+            color: var(--text-light);
+            font-size: 0.9em;
+            margin-top: 5px;
+        }
+
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            margin: 20px 0;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+
+        th {
+            background: var(--bg-light);
+            font-weight: 600;
+        }
+
+        tr:hover {
+            background: rgba(33, 150, 243, 0.05);
+        }
+
+        .chart-container {
+            margin: 30px 0;
+            padding: 20px;
+            background: var(--bg-light);
+            border-radius: 8px;
+        }
+
+        .chart-title {
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: var(--text-light);
+        }
+
+        .two-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+        }
+
+        @media (max-width: 768px) {
+            .two-col {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .positive { color: var(--success); }
+        .negative { color: var(--danger); }
+
+        footer {
+            margin-top: 60px;
+            padding-top: 20px;
+            border-top: 1px solid var(--border);
+            color: var(--text-light);
+            font-size: 0.85em;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <h1>Portfolio Report</h1>
+    <p class="meta">
+        <strong>Run ID:</strong> {{ data.run_id }} |
+        <strong>Date:</strong> {{ report_date }} |
+        <strong>Status:</strong> {{ data.status }}
+    </p>
+
+    <h2>Performance Metrics</h2>
+    <div class="metrics-grid">
+        {% if data.metrics.get('sharpe_ratio') is not none %}
+        <div class="metric-card">
+            <div class="metric-value">{{ "%.2f"|format(data.metrics.sharpe_ratio) }}</div>
+            <div class="metric-label">Sharpe Ratio</div>
+        </div>
+        {% endif %}
+
+        {% if data.metrics.get('annualized_return') is not none %}
+        <div class="metric-card">
+            <div class="metric-value {% if data.metrics.annualized_return >= 0 %}positive{% else %}negative{% endif %}">
+                {{ "%.2f%%"|format(data.metrics.annualized_return * 100) }}
+            </div>
+            <div class="metric-label">Annualized Return</div>
+        </div>
+        {% endif %}
+
+        {% if data.metrics.get('annualized_volatility') is not none %}
+        <div class="metric-card">
+            <div class="metric-value">{{ "%.2f%%"|format(data.metrics.annualized_volatility * 100) }}</div>
+            <div class="metric-label">Annualized Volatility</div>
+        </div>
+        {% endif %}
+
+        {% if data.metrics.get('max_drawdown') is not none %}
+        <div class="metric-card">
+            <div class="metric-value negative">{{ "%.2f%%"|format(data.metrics.max_drawdown * 100) }}</div>
+            <div class="metric-label">Max Drawdown</div>
+        </div>
+        {% endif %}
+    </div>
+
+    {% if data.charts %}
+    <h2>Performance Charts</h2>
+
+    {% if data.charts.get('cumulative_returns') %}
+    <div class="chart-container">
+        <div class="chart-title">Cumulative Returns</div>
+        {{ data.charts.cumulative_returns | safe }}
+    </div>
+    {% endif %}
+
+    {% if data.charts.get('drawdown') %}
+    <div class="chart-container">
+        <div class="chart-title">Drawdown</div>
+        {{ data.charts.drawdown | safe }}
+    </div>
+    {% endif %}
+    {% endif %}
+
+    <div class="two-col">
+        <div>
+            <h2>Portfolio Weights</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Ticker</th>
+                        <th>Weight</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in data.weights.itertuples() %}
+                    {% if row.weight >= 0.001 %}
+                    <tr>
+                        <td>{{ row.ticker }}</td>
+                        <td>{{ "%.1f%%"|format(row.weight * 100) }}</td>
+                    </tr>
+                    {% endif %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div>
+            <h2>Sector Allocation</h2>
+            {% if data.charts.get('sector_allocation') %}
+            <div class="chart-container">
+                {{ data.charts.sector_allocation | safe }}
+            </div>
+            {% else %}
+            <table>
+                <thead>
+                    <tr>
+                        <th>Sector</th>
+                        <th>Weight</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for sector, weight in data.sector_weights.items() | sort(attribute='1', reverse=true) %}
+                    {% if weight >= 0.01 %}
+                    <tr>
+                        <td>{{ sector | replace('_', ' ') | title }}</td>
+                        <td>{{ "%.1f%%"|format(weight * 100) }}</td>
+                    </tr>
+                    {% endif %}
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if data.charts.get('weights_history') %}
+    <h2>Weights History</h2>
+    <div class="chart-container">
+        {{ data.charts.weights_history | safe }}
+    </div>
+    {% endif %}
+
+    <h2>Configuration</h2>
+    <table>
+        <tr><th>Parameter</th><th>Value</th></tr>
+        <tr><td>Universe Size</td><td>{{ data.config_summary.get('n_tickers', 'N/A') }} assets</td></tr>
+        <tr><td>Rebalancing</td><td>{{ data.config_summary.get('rebalancing', 'N/A') }}</td></tr>
+        <tr><td>Model</td><td>{{ data.config_summary.get('model', 'N/A') }}</td></tr>
+        <tr><td>Optimizer</td><td>{{ data.config_summary.get('optimizer', 'N/A') }}</td></tr>
+        <tr><td>Max Weight</td><td>{{ "%.0f%%"|format((data.config_summary.get('max_weight', 0.2) or 0.2) * 100) }}</td></tr>
+    </table>
+
+    <footer>
+        <p>Generated by Portfolio Predict | {{ report_date }}</p>
+    </footer>
+</body>
+</html>

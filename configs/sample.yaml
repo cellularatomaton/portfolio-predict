@@ -1,0 +1,166 @@
+# Portfolio Predict - Sample Configuration
+# ==========================================
+#
+# This configuration demonstrates a diversified portfolio strategy
+# using Polymarket signals to inform sector allocation decisions.
+#
+# Copy this file to your project directory and customize as needed.
+
+# Universe Configuration
+# ----------------------
+# Define the investment universe and sector groupings
+universe:
+  # List of ticker symbols to include in the portfolio
+  tickers:
+    - SPY    # S&P 500 ETF
+    - QQQ    # Nasdaq 100 ETF
+    - IWM    # Russell 2000 ETF
+    - EFA    # International Developed Markets
+    - TLT    # Long-Term Treasury Bonds
+    - LQD    # Investment Grade Corporate Bonds
+    - GLD    # Gold ETF
+    - VNQ    # Real Estate ETF
+    - XLE    # Energy Sector ETF
+    - XLF    # Financial Sector ETF
+
+  # Sector groupings for constraint application
+  sectors:
+    equity_us:
+      - SPY
+      - QQQ
+      - IWM
+    equity_intl:
+      - EFA
+    fixed_income:
+      - TLT
+      - LQD
+    alternatives:
+      - GLD
+      - VNQ
+    sectors:
+      - XLE
+      - XLF
+
+# Polymarket Configuration
+# ------------------------
+# Configure Polymarket data integration for signal generation
+polymarket:
+  # Specific market IDs to track (manually curated)
+  market_ids:
+    - "will-the-fed-cut-rates-before-july-2025"
+    - "us-inflation-above-3-percent-2025"
+    - "us-recession-by-end-of-2025"
+
+  # Auto-mapping settings for NLP-based market discovery
+  auto_mapping:
+    enabled: true
+    min_confidence: 0.7        # Minimum confidence for auto-mapped markets
+    max_markets_per_sector: 5  # Limit markets per sector
+
+  # Quality filters for market selection
+  quality_filters:
+    min_volume: 10000          # Minimum total volume
+    min_liquidity: 1000        # Minimum daily liquidity
+    max_spread: 0.05           # Maximum bid-ask spread
+
+# Rebalancing Configuration
+# -------------------------
+# Define when and how the portfolio is rebalanced
+rebalancing:
+  cadence: weekly              # Options: daily, weekly, monthly, quarterly
+  day_of_week: 4               # 0=Monday, 4=Friday (for weekly)
+  # day_of_month: 15           # For monthly rebalancing
+
+# Model Configuration
+# -------------------
+# Configure the return prediction model
+model:
+  type: ridge                  # Options: ridge, elastic_net, rolling_corr
+  horizon: 60                  # Forecast horizon in trading days
+  min_train_days: 252          # Minimum training window (1 year)
+
+  # Ridge-specific settings
+  alpha_range:
+    - 0.0001
+    - 10000
+  n_alphas: 50
+
+  # Feature selection
+  features:
+    instrument:
+      - momentum_1m
+      - momentum_3m
+      - vol_21d
+      - vol_regime
+      - rsi_14d
+      - drawdown_252d
+    polymarket:
+      - level
+      - delta_weekly
+      - delta_monthly
+      - slope
+      - volatility
+
+# Optimizer Configuration
+# -----------------------
+# Configure the portfolio optimization algorithm
+optimizer:
+  type: mean_variance          # Options: mean_variance, max_sharpe, risk_parity
+  risk_aversion: 2.5           # Risk aversion parameter (lambda)
+  transaction_cost: 0.001      # Transaction cost per dollar traded (10 bps)
+  risk_free_rate: 0.05         # Risk-free rate for Sharpe calculation
+
+  # Risk model settings
+  risk_model:
+    type: ledoit_wolf          # Options: ledoit_wolf, sample, exponential
+    # halflife: 60             # For exponential risk model
+
+  # Portfolio constraints
+  constraints:
+    fully_invested: true       # Weights must sum to 1
+    long_only: true            # No short positions
+    max_weight: 0.20           # Maximum weight per asset
+    min_weight: 0.00           # Minimum weight per asset
+    max_turnover: 0.30         # Maximum turnover per rebalance
+
+    # Sector-level constraints
+    sector_caps:
+      equity_us: 0.60          # Max 60% in US equities
+      fixed_income: 0.50       # Max 50% in fixed income
+      alternatives: 0.30       # Max 30% in alternatives
+
+# Data Providers Configuration
+# ----------------------------
+# Configure data source preferences and API keys
+providers:
+  # Price data provider priority
+  price_provider: yfinance     # Options: yfinance, stooq, polygon
+  fallback_provider: stooq
+
+  # API keys (can use environment variables)
+  # polygon_api_key: ${POLYGON_API_KEY}
+  # alpha_vantage_api_key: ${ALPHA_VANTAGE_API_KEY}
+  # fmp_api_key: ${FMP_API_KEY}
+
+# Storage Configuration
+# ---------------------
+# Configure local data storage
+storage:
+  # DuckDB database location
+  duckdb_path: data/portfolio.duckdb
+
+  # Parquet storage directory
+  parquet_dir: data/parquet
+
+  # Run artifacts directory
+  runs_dir: runs
+
+  # Model artifacts directory
+  models_dir: models
+
+# Logging Configuration
+# ---------------------
+logging:
+  level: INFO                  # Options: DEBUG, INFO, WARNING, ERROR
+  file: logs/portfolio.log
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
